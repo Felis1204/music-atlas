@@ -1,0 +1,73 @@
+export const GLOSSARY_IDS = [
+  // 律学与音阶 (Tuning & Scales)
+  'sanfen-sunyi',
+  'equal-temperament',
+  'pentatonic-scale',
+  'xuangong-zhuandiao',
+  'overtone-series',
+  'pythagorean-tuning',
+  'church-modes',
+  'shruti',
+  'quarter-tone',
+  'whole-tone-scale',
+  'octatonic-scale',
+  'phrygian-mode',
+  'miyako-bushi',
+  'pelog-slendro',
+  'blues-scale',
+  'modes-of-limited-transposition',
+  'atonality',
+  'twelve-tone-row',
+  'bitonality',
+
+  // 曲式与结构 (Form & Structure)
+  'daqu',
+  'qupai-system',
+  'banqiang-system',
+  'jo-ha-kyu',
+  'fugue',
+  'ritornello',
+  'sonata-form',
+  'leitmotif',
+  'idee-fixe',
+  'bel-canto',
+  'kriti',
+  'tintinnabuli',
+  'phasing',
+
+  // 织体与和声 (Texture & Harmony)
+  'organum',
+  'imitative-polyphony',
+  'cori-spezzati',
+  'basso-continuo',
+  'ground-bass',
+  'functional-harmony',
+  'homophony',
+  'tristan-chord',
+  'parallel-harmony',
+  'micropolyphony',
+  'modal-jazz',
+  'ii-v-i',
+  'suspended-chord',
+
+  // 节奏与记谱 (Rhythm & Notation)
+  'jianzipu',
+  'suzipu',
+  'tala',
+  'usul',
+  'kotekan',
+  'rubato',
+  'swing',
+  'tango-332',
+  'polyrhythm',
+
+  // 乐器、调式与核心美学 (Instruments & Aesthetics)
+  'guqin-three-tones',
+  'raga',
+  'maqam',
+  'ma-aesthetic',
+  'yanyue-28',
+  'rasa',
+] as const;
+
+export type GlossaryId = (typeof GLOSSARY_IDS)[number];
