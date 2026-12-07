@@ -27,7 +27,7 @@ export function TimelineScrubber({ eras, allClusters, selectedEraId, onSelectEra
   const eraIds: (EraId | 'all')[] = ['all', ...eras.map((era) => era.id)];
 
   return (
-    <footer className="atlas-timeline" aria-label="音乐史时间轴">
+    <footer className="atlas-timeline" data-tour="timeline" aria-label="音乐史时间轴">
       <button type="button" className="atlas-timeline-all" aria-pressed={selectedEraId === 'all'}
         onClick={() => onSelectEra('all')}><Globe2 size={17} /> 全史</button>
       <div className="atlas-timeline-desktop" style={{ '--timeline-columns': columns } as CSSProperties}>

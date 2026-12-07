@@ -29,6 +29,7 @@ interface MapCanvasProps {
   focusRequest: { clusterId: string; locationId: string | null } | null;
   folioSide: FolioSide | null;
   influence: InfluenceLink | null;
+  fitClusterId?: string;
   pathwayClusterIds?: ReadonlySet<string>;
   onSelectCluster: (clusterId: string, locationId: string, side: FolioSide) => void;
 }
@@ -131,19 +132,27 @@ function clampCamera(camera: Camera): Camera {
   };
 }
 
-function fitPreviewCamera(endpoints: { from: Point; to: Point } | null, size: Size, baseScale: number): Camera {
+function fitPreviewCamera(
+  endpoints: { from: Point; to: Point } | null,
+  size: Size,
+  baseScale: number,
+  inset: { left: number; bottom: number } = { left: 0, bottom: 0 },
+): Camera {
   if (!endpoints) return INITIAL_CAMERA;
   const { from, to } = endpoints;
-  const availableWidth = Math.max(size.width - Math.min(250, size.width * 0.43), 1);
-  const availableHeight = Math.max(1, size.height - 132);
+  const width = size.width - inset.left;
+  const height = size.height - inset.bottom;
+  const availableWidth = Math.max(width - Math.min(250, width * 0.43), 1);
+  const availableHeight = Math.max(1, height - (inset.left || inset.bottom ? Math.min(132, height / 2) : 132));
   const scale = Math.min(
     availableWidth / Math.max(1, Math.abs(from.x - to.x)),
     availableHeight / Math.max(1, Math.abs(from.y - to.y)),
   );
   const zoom = Math.min(7, scale / baseScale);
+  const pixelsPerUnit = Math.max(1, zoom) * baseScale;
   return clampCamera({
-    x: (from.x + to.x) / 2,
-    y: (from.y + to.y) / 2 + 23 / (Math.max(1, zoom) * baseScale),
+    x: (from.x + to.x) / 2 - inset.left / 2 / pixelsPerUnit,
+    y: (from.y + to.y) / 2 + (inset.bottom / 2 + 23) / pixelsPerUnit,
     zoom,
   });
 }
@@ -304,7 +313,7 @@ function placeMapLabels(
 
 export function MapCanvas({
   clusters, allClusters, eras, selectedClusterId, activeLocationId, focusRequest,
-  folioSide, influence, pathwayClusterIds, onSelectCluster,
+  folioSide, influence, fitClusterId, pathwayClusterIds, onSelectCluster,
 }: MapCanvasProps) {
   const stageRef = useRef<HTMLDivElement>(null);
   const pinPickerRef = useRef<HTMLElement>(null);
@@ -389,8 +398,15 @@ export function MapCanvas({
   }, [anchorsByCluster, influence]);
 
   const baseScale = Math.min(size.width / MAP_WIDTH, size.height / MAP_HEIGHT) || 1;
-  const previewFit = useMemo(() => fitPreviewCamera(endpoints, size, baseScale), [baseScale, endpoints, size]);
-  const view = influence ? (previewCamera?.id === influence.id ? previewCamera.value : previewFit) : camera;
+  const [first, second] = anchorsByCluster.get(fitClusterId ?? '') ?? [];
+  const guideInset = fitClusterId
+    ? size.width >= 620
+      ? { left: Math.min(430, size.width * 0.42) + 24, bottom: 0 }
+      : { left: 0, bottom: size.height / 2 }
+    : undefined;
+  const pair = endpoints ?? (first && second ? { from: first, to: second } : null);
+  const fittedView = influence || pair ? fitPreviewCamera(pair, size, baseScale, guideInset) : camera;
+  const view = influence && previewCamera?.id === influence.id ? previewCamera.value : fittedView;
   const scale = view.zoom * baseScale;
   const offsetX = size.width / 2 - view.x * scale;
   const offsetY = size.height / 2 - view.y * scale;
@@ -570,7 +586,7 @@ export function MapCanvas({
   });
 
   return (
-    <div ref={stageRef} className={`atlas-map parchment-stage ${isDragging ? 'is-dragging' : ''}`}
+    <div ref={stageRef} data-tour="map" className={`atlas-map parchment-stage ${isDragging ? 'is-dragging' : ''}`}
       role="region" aria-label="世界音乐史交互舆图"
       onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerEnd}
       onPointerCancel={pointerEnd} onLostPointerCapture={pointerEnd}
@@ -691,7 +707,7 @@ export function MapCanvas({
           onClick={() => zoomAt(1 / 1.45, zoomPoint, true)}><Minus size={18} /></button>
         <button type="button" className="atlas-icon" aria-label="放大舆图" disabled={view.zoom >= MAX_ZOOM}
           onClick={() => zoomAt(1.45, zoomPoint, true)}><Plus size={18} /></button>
-        <button type="button" className="atlas-icon atlas-reset-map" onClick={() => updateCamera(influence ? previewFit : INITIAL_CAMERA, true)}>
+        <button type="button" className="atlas-icon atlas-reset-map" onClick={() => updateCamera(influence ? fittedView : INITIAL_CAMERA, true)}>
           <RotateCcw size={15} /> <span>重置视角</span>
         </button>
       </div>

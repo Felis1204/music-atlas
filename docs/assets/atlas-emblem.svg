@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="96" height="96" role="img" aria-label="声律舆图 Atlas of Sound Emblem">
+  <defs>
+    <radialGradient id="parchmentGlow" cx="50%" cy="45%" r="55%">
+      <stop offset="0%" stop-color="#FAF6EE" />
+      <stop offset="100%" stop-color="#EFE6D5" />
+    </radialGradient>
+    <linearGradient id="cinnabarSeal" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#9E2D2B" />
+      <stop offset="100%" stop-color="#761D1B" />
+    </linearGradient>
+  </defs>
+
+  <!-- Outer brass/gold cartographic compass ring -->
+  <circle cx="60" cy="60" r="56" fill="url(#parchmentGlow)" stroke="#B68B3A" stroke-width="1.5" />
+  <circle cx="60" cy="60" r="50" fill="none" stroke="#CBBBA0" stroke-width="0.9" stroke-dasharray="2.5 2.5" />
+
+  <!-- Cardinal compass needles (N / S / E / W) -->
+  <g fill="#B68B3A">
+    <polygon points="60,6 63.2,17 56.8,17" />
+    <polygon points="60,114 63.2,103 56.8,103" />
+    <polygon points="6,60 17,56.8 17,63.2" />
+    <polygon points="114,60 103,56.8 103,63.2" />
+  </g>
+
+  <!-- Subtle meridian / staff lines behind seal -->
+  <g stroke="#2C555B" stroke-opacity="0.22" stroke-width="0.8" fill="none">
+    <ellipse cx="60" cy="60" rx="44" ry="20" />
+    <ellipse cx="60" cy="60" rx="20" ry="44" />
+  </g>
+
+  <!-- Central Classical Cinnabar Seal -->
+  <rect x="33" y="33" width="54" height="54" rx="8" fill="url(#cinnabarSeal)" stroke="#5E1614" stroke-width="1.2" />
+  <rect x="37" y="37" width="46" height="46" rx="5" fill="none" stroke="#F6F0E4" stroke-opacity="0.45" stroke-width="1" />
+
+  <!-- Seal Character 「声」 -->
+  <text
+    x="60"
+    y="70"
+    text-anchor="middle"
+    fill="#FAF6EE"
+    font-family="'Noto Serif SC', 'Songti SC', 'STSong', Georgia, serif"
+    font-size="31"
+    font-weight="700"
+    letter-spacing="1"
+  >声</text>
+</svg>

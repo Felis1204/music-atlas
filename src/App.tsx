@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, List, MapPin, Route, X } from 'lucide-react';
 import { ALL_CLUSTERS } from './data/clusters';
 import { ERAS } from './data/eras';
-import type { GlossaryId } from './data/glossary-ids';
+import { GLOSSARY_IDS, type GlossaryId } from './data/glossary-ids';
 import { INFLUENCE_LINKS } from './data/influences';
 import { CURATED_PATHWAYS } from './data/pathways';
 import type { EntryLevel, EraId, InfluenceLink } from './types/music';
@@ -14,9 +14,86 @@ import { SearchFilterBar } from './components/SearchFilterBar';
 import { PathwayDrawer } from './components/PathwayDrawer';
 import { GlossaryModal } from './components/GlossaryPopover';
 import { NotesExportModal } from './components/NotesExportModal';
+import { TOUR_STEPS, WelcomeGuideModal } from './components/WelcomeGuideModal';
 
 const CLUSTERS_BY_ID = new Map(ALL_CLUSTERS.map((cluster) => [cluster.id, cluster]));
 const ERAS_BY_ID = new Map(ERAS.map((era) => [era.id, era]));
+const ONBOARDING_STORAGE_KEY = 'atlas-of-sound-onboarding-v1';
+const GUIDE_ERA = ERAS_BY_ID.get('era-08') ?? null;
+const GUIDE_CLUSTERS = ALL_CLUSTERS.filter((cluster) => cluster.eraId === GUIDE_ERA?.id);
+const GUIDE_CLUSTER = CLUSTERS_BY_ID.get('c33') ?? null;
+const GUIDE_LOCATION = 'c33-paris';
+const GUIDE_WORK = { id: 'rite-of-spring' };
+const GUIDE_LINK = INFLUENCE_LINKS.find((link) => link.id === 'inf-34') ?? null;
+const STARTER_PATHWAY = CURATED_PATHWAYS.find((pathway) => pathway.id === 'p-starter');
+
+interface GuideSession {
+  mode: 'automatic' | 'forced' | 'manual';
+  step: number;
+  showInfluence: boolean;
+}
+
+const ATLAS_STATS = (() => {
+  let locationCount = 0;
+  let composerCount = 0;
+  let workCount = 0;
+  for (const cluster of ALL_CLUSTERS) {
+    locationCount += cluster.locations.length;
+    composerCount += cluster.composers.length;
+    for (const composer of cluster.composers) {
+      workCount += composer.works.length;
+    }
+  }
+  return {
+    eraCount: ERAS.length,
+    clusterCount: ALL_CLUSTERS.length,
+    locationCount,
+    composerCount,
+    workCount,
+    glossaryCount: GLOSSARY_IDS.length,
+    pathwayCount: CURATED_PATHWAYS.length,
+    influenceCount: INFLUENCE_LINKS.length,
+  };
+})();
+
+interface OnboardingPref {
+  dismissed: boolean;
+  autoShow: boolean;
+}
+
+function readOnboardingPref(): OnboardingPref {
+  const envDefault = import.meta.env.VITE_ENABLE_ONBOARDING !== 'false';
+  try {
+    const raw = window.localStorage.getItem(ONBOARDING_STORAGE_KEY);
+    if (!raw) return { dismissed: false, autoShow: envDefault };
+    const parsed = JSON.parse(raw) as Partial<OnboardingPref>;
+    return {
+      dismissed: parsed.dismissed === true,
+      autoShow: typeof parsed.autoShow === 'boolean' ? parsed.autoShow : envDefault,
+    };
+  } catch {
+    return { dismissed: false, autoShow: envDefault };
+  }
+}
+
+function writeOnboardingPref(pref: OnboardingPref) {
+  try {
+    window.localStorage.setItem(ONBOARDING_STORAGE_KEY, JSON.stringify(pref));
+  } catch {
+    // Ignore storage quota or private-mode failures.
+  }
+}
+
+function initialGuide(pref: OnboardingPref): GuideSession | null {
+  const guideParam = new URLSearchParams(window.location.search).get('guide');
+  if (guideParam === '1' || guideParam === 'true') {
+    return { mode: 'forced', step: 0, showInfluence: false };
+  }
+  if (guideParam === '0' || guideParam === 'false') return null;
+  return pref.autoShow && !pref.dismissed
+    ? { mode: 'automatic', step: 0, showInfluence: false }
+    : null;
+}
 
 export function App() {
   const progress = useAtlasProgress();
@@ -36,6 +113,15 @@ export function App() {
   const [activeGlossaryTermId, setActiveGlossaryTermId] = useState<GlossaryId | null>(null);
   const [isGlossaryIndexOpen, setIsGlossaryIndexOpen] = useState(false);
   const [isNotesExportOpen, setIsNotesExportOpen] = useState(false);
+  const [onboardingPref, setOnboardingPref] = useState<OnboardingPref>(() => readOnboardingPref());
+  const [guide, setGuide] = useState<GuideSession | null>(() => initialGuide(onboardingPref));
+  const guideStep = guide ? TOUR_STEPS[guide.step].id : null;
+  const guideConnections = guideStep === 'connections';
+  const guideFolio = guideStep === 'folio' || guideStep === 'work';
+  const guideEra = guideFolio || guideConnections || guideStep === 'timeline' ? GUIDE_ERA : null;
+  const guideInfluence = guide?.showInfluence ? GUIDE_LINK : null;
+  const guideAutoEnabled = onboardingPref.autoShow && !onboardingPref.dismissed;
+  const guideSuppressDefault = guide?.mode === 'automatic' || !guideAutoEnabled;
 
   const selectedEra = selectedEraId === 'all' ? null : ERAS_BY_ID.get(selectedEraId) ?? null;
   const selectedCluster = CLUSTERS_BY_ID.get(selectedClusterId ?? '') ?? null;
@@ -78,13 +164,37 @@ export function App() {
   useEffect(() => {
     const leaveFocusedView = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
-      if (isGlossaryIndexOpen || activeGlossaryTermId || isNotesExportOpen || isPathwayDrawerOpen) return;
+      if (guide || isGlossaryIndexOpen || activeGlossaryTermId || isNotesExportOpen || isPathwayDrawerOpen) return;
       if (activeInfluence) setActiveInfluence(null);
       else if (isReadingFocused) setIsFolioExpanded(false);
     };
     window.addEventListener('keydown', leaveFocusedView);
     return () => window.removeEventListener('keydown', leaveFocusedView);
-  }, [activeInfluence, activeGlossaryTermId, isGlossaryIndexOpen, isNotesExportOpen, isPathwayDrawerOpen, isReadingFocused]);
+  }, [activeInfluence, activeGlossaryTermId, isGlossaryIndexOpen, isNotesExportOpen, isPathwayDrawerOpen, isReadingFocused, guide]);
+
+  function updateGuidePreference(pref: OnboardingPref) {
+    setOnboardingPref(pref);
+    writeOnboardingPref(pref);
+  }
+
+  function closeGuide(suppressAutoShow: boolean) {
+    if (guide?.mode === 'automatic') {
+      updateGuidePreference({ ...onboardingPref, dismissed: suppressAutoShow });
+    } else if (suppressAutoShow !== guideSuppressDefault) {
+      updateGuidePreference({ dismissed: suppressAutoShow, autoShow: !suppressAutoShow });
+    }
+    setGuide(null);
+  }
+
+  function startGuidePathway(suppressAutoShow: boolean) {
+    closeGuide(suppressAutoShow);
+    if (!STARTER_PATHWAY) return;
+    setActivePathwayId(STARTER_PATHWAY.id);
+    setIsFolioExpanded(false);
+    const firstStep = STARTER_PATHWAY.steps[0];
+    if (firstStep) selectCluster(firstStep.clusterId, undefined, firstStep.workId);
+    else setIsPathwayDrawerOpen(true);
+  }
 
   function clearCluster() {
     setSelectedClusterId(null);
@@ -157,10 +267,18 @@ export function App() {
   }
 
   const listenedCount = progress.state.listenedWorkIds.length;
+  const displayedEra = guide ? guideEra : selectedEra;
+  const displayedInfluence = guide ? guideInfluence : activeInfluence;
+  const folioProps = {
+    allClusters: ALL_CLUSTERS, eras: ERAS, influences: INFLUENCE_LINKS,
+    onSelectLocationId: selectLocation, onToggleExpand: () => setIsFolioExpanded(!isFolioExpanded),
+    onClose: closeFolio, onSelectCluster: selectCluster, onOpenGlossary: openGlossaryTerm,
+    onShowInfluence: setActiveInfluence, progress,
+  };
   const showEmptyMap = visibleClusters.length === 0 && !activeInfluence;
 
   return (
-    <div className={`atlas-shell${isReadingFocused ? ' is-reading-focused' : ''}`}>
+    <div className={`atlas-shell${isReadingFocused && !guide ? ' is-reading-focused' : ''}`}>
       <SearchFilterBar
         clusters={ALL_CLUSTERS}
         eras={ERAS}
@@ -172,19 +290,22 @@ export function App() {
         onOpenPathways={() => setIsPathwayDrawerOpen(true)}
         onOpenGlossaryIndex={() => { setActiveGlossaryTermId(null); setIsGlossaryIndexOpen(true); }}
         onOpenNotesExport={() => setIsNotesExportOpen(true)}
+        onOpenWelcomeGuide={() => setGuide({ mode: 'manual', step: 0, showInfluence: false })}
+        autoShowGuide={guideAutoEnabled}
+        onToggleAutoShowGuide={(autoShow) => updateGuidePreference({ dismissed: false, autoShow })}
         onClearPathway={() => setActivePathwayId(null)}
         listenedCount={listenedCount}
       />
 
-      <div className={`atlas-context ${activeInfluence ? 'atlas-context-link' :
-        selectedEra ? 'atlas-context-era' : 'atlas-context-home'}`}>
-        {activeInfluence ? (
+      <div className={`atlas-context ${displayedInfluence ? 'atlas-context-link' :
+        displayedEra ? 'atlas-context-era' : 'atlas-context-home'}`}>
+        {displayedInfluence ? (
           <>
             <div className="atlas-context-title">
               <p className="atlas-context-kicker">
-                {describeEndpoint(activeInfluence.fromClusterId, activeInfluence.fromLocationId)} → {describeEndpoint(activeInfluence.toClusterId, activeInfluence.toLocationId)}
+                {describeEndpoint(displayedInfluence.fromClusterId, displayedInfluence.fromLocationId)} → {describeEndpoint(displayedInfluence.toClusterId, displayedInfluence.toLocationId)}
               </p>
-              <h1>{activeInfluence.label}</h1>
+              <h1>{displayedInfluence.label}</h1>
             </div>
             <button type="button" className="atlas-button atlas-button-primary" onClick={() => setActiveInfluence(null)}>
               <ArrowLeft size={17} /> 返回卷轴
@@ -193,18 +314,18 @@ export function App() {
         ) : (
           <>
             <div className="atlas-context-title">
-              <h1>{selectedEra?.title ?? '世界音乐史舆图'}</h1>
-              {selectedEra && <p className="atlas-context-kicker">{selectedEra.periodLabel}</p>}
-              {!selectedEra && (
+              <h1>{displayedEra?.title ?? '世界音乐史舆图'}</h1>
+              {displayedEra && <p className="atlas-context-kicker">{displayedEra.periodLabel}</p>}
+              {!displayedEra && (
                 <p className="atlas-context-guide">选择地图坐标，或沿下方时间轴探索。</p>
               )}
             </div>
             <div className="atlas-context-actions">
-              <button type="button" className="atlas-button atlas-button-primary"
-                onClick={() => openEraOverview(selectedEra?.id ?? 'era-01')}>
-                {selectedEra ? <BookOpen size={17} /> : null}
-                {selectedEra ? '阅读时代导读' : '从上古礼乐开始'}
-                {!selectedEra && <ArrowRight size={17} />}
+              <button type="button" data-tour="era-overview-btn" className="atlas-button atlas-button-primary"
+                onClick={() => openEraOverview(displayedEra?.id ?? 'era-01')}>
+                {displayedEra ? <BookOpen size={17} /> : null}
+                {displayedEra ? '阅读时代导读' : '从上古礼乐开始'}
+                {!displayedEra && <ArrowRight size={17} />}
               </button>
               <button type="button" className="atlas-button atlas-directory-toggle"
                 aria-expanded={isDirectoryOpen} onClick={() => setIsDirectoryOpen(!isDirectoryOpen)}>
@@ -215,7 +336,7 @@ export function App() {
         )}
       </div>
 
-      {activePathway && pathwaySummary && !activeInfluence && (
+      {!guide && activePathway && pathwaySummary && !activeInfluence && (
         <div className="atlas-pathway-bar" role="region" aria-label="当前主题路线进度">
           <div className="atlas-pathway-bar-info">
             <span
@@ -263,43 +384,58 @@ export function App() {
       )}
 
       <main className="atlas-workspace">
-        <MapCanvas clusters={visibleClusters} allClusters={ALL_CLUSTERS} eras={ERAS}
-          selectedClusterId={selectedClusterId} activeLocationId={activeLocationId}
-          focusRequest={focusRequest}
-          folioSide={shouldRenderFolio && !activeInfluence ? folioSide : null}
-          influence={activeInfluence}
-          pathwayClusterIds={pathwayClusterIds}
-          onSelectCluster={(clusterId, locationId, side) => selectCluster(
-            clusterId, locationId, undefined, activeInfluence ? undefined : side,
-          )}
-        />
+        <div className="absolute inset-0" hidden={Boolean(guide)}>
+          <MapCanvas clusters={visibleClusters} allClusters={ALL_CLUSTERS} eras={ERAS}
+            selectedClusterId={selectedClusterId} activeLocationId={activeLocationId}
+            focusRequest={focusRequest}
+            folioSide={shouldRenderFolio && !activeInfluence ? folioSide : null}
+            influence={activeInfluence}
+            pathwayClusterIds={pathwayClusterIds}
+            onSelectCluster={(clusterId, locationId, side) => selectCluster(
+              clusterId, locationId, undefined, activeInfluence ? undefined : side,
+            )}
+          />
 
-        {showEmptyMap && (
-          <div className="atlas-empty-map">
-            <MapPin size={24} />
-            <p>{eraClusters.length ? '当前筛选没有匹配的聚落' : '本时代的聚落卷册筹备中'}</p>
-            {eraClusters.length ? (
-              <button type="button" onClick={() => setEntryFilter('all')}>清除筛选</button>
-            ) : (
-              <button type="button" onClick={() => selectEra('all')}>返回全史地图</button>
+          {showEmptyMap && (
+            <div className="atlas-empty-map">
+              <MapPin size={24} />
+              <p>{eraClusters.length ? '当前筛选没有匹配的聚落' : '本时代的聚落卷册筹备中'}</p>
+              {eraClusters.length ? (
+                <button type="button" onClick={() => setEntryFilter('all')}>清除筛选</button>
+              ) : (
+                <button type="button" onClick={() => selectEra('all')}>返回全史地图</button>
+              )}
+            </div>
+          )}
+
+          {shouldRenderFolio && (
+            <div className={`atlas-folio-dock atlas-folio-${folioSide} ${isFolioExpanded ? 'is-expanded' : ''}`}
+              hidden={Boolean(activeInfluence)}>
+              <ReadingFolio {...folioProps} era={selectedEra} cluster={selectedCluster}
+                activeLocationId={activeLocationId} focusWork={focusWork}
+                isExpanded={isFolioExpanded} activeInfluence={activeInfluence} />
+            </div>
+          )}
+        </div>
+
+        {guide && (
+          <div className="absolute inset-0">
+            <MapCanvas clusters={guideEra ? GUIDE_CLUSTERS : ALL_CLUSTERS} allClusters={ALL_CLUSTERS}
+              eras={ERAS} selectedClusterId={guideConnections ? GUIDE_CLUSTER?.id ?? null : null}
+              activeLocationId={guideConnections ? GUIDE_LOCATION : null}
+              focusRequest={null} folioSide={guideFolio ? 'right' : null} influence={guideInfluence}
+              fitClusterId={guideConnections ? GUIDE_CLUSTER?.id : undefined} onSelectCluster={selectCluster} />
+            {guideFolio && (
+              <div data-tour="folio" className="atlas-folio-dock atlas-folio-right">
+                <ReadingFolio {...folioProps} era={GUIDE_ERA} cluster={GUIDE_CLUSTER}
+                  activeLocationId={null} focusWork={guideStep === 'work' ? GUIDE_WORK : null}
+                  isExpanded={false} activeInfluence={null} />
+              </div>
             )}
           </div>
         )}
 
-        {shouldRenderFolio && (
-          <div className={`atlas-folio-dock atlas-folio-${folioSide} ${isFolioExpanded ? 'is-expanded' : ''}`}
-            hidden={Boolean(activeInfluence)}>
-            <ReadingFolio era={selectedEra} cluster={selectedCluster} activeLocationId={activeLocationId}
-              onSelectLocationId={selectLocation}
-              focusWork={focusWork} allClusters={ALL_CLUSTERS} eras={ERAS} influences={INFLUENCE_LINKS}
-              isExpanded={isFolioExpanded} onToggleExpand={() => setIsFolioExpanded(!isFolioExpanded)}
-              onClose={closeFolio} onSelectCluster={selectCluster} onOpenGlossary={openGlossaryTerm}
-              activeInfluence={activeInfluence} onShowInfluence={setActiveInfluence} progress={progress}
-            />
-          </div>
-        )}
-
-        {isDirectoryOpen && !activeInfluence && !isReadingFocused && (
+        {!guide && isDirectoryOpen && !activeInfluence && !isReadingFocused && (
           <section className="atlas-directory" aria-label="聚落目录" onKeyDown={(event) => {
             if (event.key === 'Escape') setIsDirectoryOpen(false);
           }}>
@@ -327,7 +463,7 @@ export function App() {
         )}
       </main>
 
-      <TimelineScrubber eras={ERAS} allClusters={ALL_CLUSTERS} selectedEraId={selectedEraId}
+      <TimelineScrubber eras={ERAS} allClusters={ALL_CLUSTERS} selectedEraId={displayedEra?.id ?? 'all'}
         onSelectEra={selectEra} />
 
       <PathwayDrawer
@@ -352,6 +488,20 @@ export function App() {
       <NotesExportModal isOpen={isNotesExportOpen} onClose={() => setIsNotesExportOpen(false)}
         clusters={ALL_CLUSTERS} eras={ERAS} progress={progress}
       />
+
+      {guide && (
+        <WelcomeGuideModal
+          stepIndex={guide.step}
+          onChangeStep={(step) => setGuide({ ...guide, step, showInfluence: false })}
+          onClose={closeGuide}
+          suppressAutoShowByDefault={guideSuppressDefault}
+          canShowInfluenceDemo={Boolean(GUIDE_LINK)}
+          isInfluenceDemoActive={Boolean(guideInfluence)}
+          onToggleInfluenceDemo={() => setGuide({ ...guide, showInfluence: !guide.showInfluence })}
+          stats={ATLAS_STATS}
+          onStartStarterPathway={STARTER_PATHWAY ? startGuidePathway : undefined}
+        />
+      )}
     </div>
   );
 }

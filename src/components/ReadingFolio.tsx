@@ -123,6 +123,7 @@ const WorkAccordionItem: React.FC<WorkAccordionItemProps> = ({
   return (
     <div
       ref={registerRef}
+      data-tour={isFocused ? 'focused-work' : undefined}
       className={`overflow-hidden rounded-lg border transition-all ${
         isFocused
           ? 'border-[#8B2624] bg-[#FCF9F2] ring-2 ring-[#8B2624]/20'

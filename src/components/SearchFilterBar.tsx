@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
+  Compass,
   Download,
   ChevronDown,
   MapPin,
@@ -23,6 +24,9 @@ export interface SearchFilterBarProps {
   onOpenPathways: () => void;
   onOpenGlossaryIndex: () => void;
   onOpenNotesExport: () => void;
+  onOpenWelcomeGuide: () => void;
+  autoShowGuide: boolean;
+  onToggleAutoShowGuide: (enabled: boolean) => void;
   onClearPathway: () => void;
   listenedCount: number;
 }
@@ -85,6 +89,9 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
   onOpenPathways,
   onOpenGlossaryIndex,
   onOpenNotesExport,
+  onOpenWelcomeGuide,
+  autoShowGuide,
+  onToggleAutoShowGuide,
   onClearPathway,
   listenedCount,
 }) => {
@@ -236,7 +243,7 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
         <span className="atlas-brand-seal" aria-hidden="true">声</span>
         <div><strong>声律舆图</strong><span>Atlas of Sound</span></div>
       </div>
-      <div className="atlas-search">
+      <div className="atlas-search" data-tour="search-box">
           <div ref={searchBoxRef} className="relative min-w-0 flex-1">
             <Search className="atlas-search-icon" />
             <input
@@ -401,7 +408,7 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
           </div>
 
       </div>
-      <nav className="atlas-header-actions" aria-label="学习工具">
+      <nav className="atlas-header-actions" data-tour="header-tools" aria-label="学习工具">
         <button
           type="button"
           className="atlas-button atlas-pathway-button"
@@ -434,6 +441,23 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
               if (toolsRef.current) toolsRef.current.open = false;
               onOpenNotesExport();
             }}><Download size={17} /> 听记与导出 {listenedCount > 0 && <small>已聆 {listenedCount} 首</small>}</button>
+            <button type="button" onClick={() => {
+              const tools = toolsRef.current;
+              if (tools) {
+                tools.open = false;
+                tools.querySelector('summary')?.focus({ preventScroll: true });
+              }
+              onOpenWelcomeGuide();
+            }}><Compass size={17} /> 交互式新手导览</button>
+            <label className="cursor-pointer border-t border-[#E2D7C5] !border-b-0 pt-1">
+              <span className="text-[13px] text-[#57483B]">下次访问自动弹出导览</span>
+              <input
+                type="checkbox"
+                checked={autoShowGuide}
+                onChange={(event) => onToggleAutoShowGuide(event.target.checked)}
+                className="h-3.5 w-3.5 accent-[#8B2624] cursor-pointer"
+              />
+            </label>
             {activePathway && (
               <button type="button" onClick={() => {
                 if (toolsRef.current) toolsRef.current.open = false;

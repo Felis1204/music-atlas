@@ -1,7 +1,8 @@
-property launcherScript : "/Users/jintong/music-atlas/scripts/atlas-launcher.sh"
 property atlasURL : "http://127.0.0.1:5173/"
 
 on run
+	set projectDir to (POSIX path of (path to home folder)) & "music-atlas"
+	set launcherScript to projectDir & "/scripts/atlas-launcher.sh"
 	set isRunning to false
 	try
 		set statusOut to do shell script quoted form of launcherScript & " status"
@@ -34,7 +35,7 @@ on run
 					open location atlasURL
 				end if
 			on error errMsg
-				display dialog "图源核验未能完成，请确认本机代理（127.0.0.1:7897）已开启后重试。" & return & return & errMsg with title "声律舆图 · 图源刷新提示" buttons {"好"} default button "好"
+				display dialog "图源核验未能完成，请确认本机代理已开启后重试。" & return & return & errMsg with title "声律舆图 · 图源刷新提示" buttons {"好"} default button "好"
 			end try
 		end if
 	else
@@ -43,7 +44,7 @@ on run
 			open location atlasURL
 			display notification "本地服务已启动并自动打开浏览器；再次双击此图标可一键关闭服务。" with title "声律舆图" subtitle "已启动 · 127.0.0.1:5173"
 		on error errMsg
-			display dialog "启动《声律舆图》失败，请检查 /Users/jintong/music-atlas/.atlas-server.log。" & return & return & errMsg with title "声律舆图 · 启动失败" buttons {"好"} default button "好"
+			display dialog "启动《声律舆图》失败，请检查 " & projectDir & "/.atlas-server.log。" & return & return & errMsg with title "声律舆图 · 启动失败" buttons {"好"} default button "好"
 		end try
 	end if
 end run
